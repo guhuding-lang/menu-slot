@@ -788,25 +788,54 @@ $('Reset').onclick=()=>{
 render();
 function certificate(){
  const can=document.createElement('canvas');can.width=1080;can.height=1710;
- const c=can.getContext('2d'),ink='#18162e',yellow='#ffdb2a',paper='#fffcf0',red='#be1746',mint='#70efdf';
+ const c=can.getContext('2d',{willReadFrequently:true}),ink='#18162e',yellow='#ffdb2a',paper='#fffcf0',red='#be1746',mint='#70efdf';
  const rect=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
- const word=(s,x,y,size,color=ink,weight=800,align='center',max=990,style='')=>{
-  c.fillStyle=color;c.font=style+' '+weight+' '+size+'px Arial,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif';c.textAlign=align;c.textBaseline='middle';c.fillText(s,x,y,max)
+ // Some mobile webviews retain the previous canvas font between labels.
+ // Use a single font on an isolated surface. Fit the actual ink, not a reported font size.
+ const tile=document.createElement('canvas');
+ tile.width=672;tile.height=152;
+ const pen=tile.getContext('2d',{willReadFrequently:true});
+ pen.font='bold 56px sans-serif';
+ pen.textAlign='left';pen.textBaseline='middle';
+ c.imageSmoothingEnabled=true;c.imageSmoothingQuality='low';
+ const word=(s,x,y,height,color=ink,align='center',max=990,italic=false)=>{
+  if((s.length>6)!==(tile.width>672)){tile.width=s.length>6?2688:672;pen.font='bold 56px sans-serif';pen.textBaseline='middle'}
+  const w=tile.width;
+  pen.clearRect(0,0,w,tile.height);
+  pen.fillStyle=color;
+  pen.fillText(s,24,76);
+  const pixels=pen.getImageData(0,0,w,tile.height).data;
+  let l=w,r=-1,t=tile.height,b=-1;
+  for(let row=0;row<tile.height;row++){
+   const off=row*w*4+3;
+   let a=0,z=w-1;
+   while(a<w&&!pixels[off+a*4])a++;
+   if(a===w)continue;
+   while(z>a&&!pixels[off+z*4])z--;
+   l=Math.min(l,a);r=Math.max(r,z);t=Math.min(t,row);b=row;
+  }
+  if(r<l)return;
+  const sw=r-l+1,sh=b-t+1,slant=italic ? 0.16 : 0;
+  const k=Math.min(height/sh,max/(sw+slant*sh)),dw=sw*k,dh=sh*k;
+  const cx=align==='center'?x:x+(align==='left'?1:-1)*(dw+dh*slant)/2;
+  c.save();c.translate(cx,y);if(italic)c.transform(1,0,-slant,1,0,0);
+  c.drawImage(tile,l,t,sw,sh,-dw/2,-dh/2,dw,dh);
+  c.restore()
  };
  const circ=(x,y,r,col,stroke=0)=>{c.beginPath();c.arc(x,y,r,0,2*Math.PI);if(stroke){c.strokeStyle=col;c.lineWidth=stroke;c.stroke()}else{c.fillStyle=col;c.fill()}};
  const badge=(x,y,k,col)=>{
   c.save();c.translate(x,y);c.rotate(-.21);c.scale(k,k);
-  circ(0,0,25,col,3);circ(0,0,21,col,1);word('47',-1,2,29,col,900,'center',38,'italic');c.restore()
+  circ(0,0,25,col,3);circ(0,0,21,col,1);word('47',0,0,20,col,'center',35,true);c.restore()
  };
  rect(0,0,1080,1710,yellow);
- rect(0,0,1080,108,ink);word('JOKES ASIDE',48,57,45,paper,950,'left',460,'italic');word('2026  /  年度听友鉴定书',1032,55,36,yellow,850,'right');
- word('不开玩笑  ·  听友自制',51,168,32,ink,750,'left');
+ rect(0,0,1080,108,ink);word('JOKES ASIDE',48,54,34,paper,'left',420,true);word('2026  /  年度听友鉴定书',1032,54,35,yellow,'right',510);
+ word('不开玩笑  ·  听友自制',51,166,30,ink,'left',740);
  badge(941,229,2.95,ink);
- word(level[1],45,251,81,ink,950,'left',775);
- word(level[2],49,334,37,ink,600,'left',980);
+ word(level[1],49,250,76,ink,'left',779);
+ word(level[2],50,340,35,ink,'left',978);
  rect(54,405,992,1130,ink);rect(44,395,992,1130,ink);
  const X=50,Y=491,W=196,H=205;
- for(const i of seq)word('BINGO'[i],X+W*(i+.5),447,67,i%2?mint:yellow,950,'center',160,'italic');
+ for(const i of seq)word('BINGO'[i],X+W*(i+.5),443,49,i%2?mint:yellow,'center',160,true);
  data.forEach((rows,i)=>{
   const x=X+(i%5)*W,y=Y+Math.floor(i/5)*H;
   rect(x,y,W-3,H-3,i===12?ink:chosen.has(i)?'#ffe2df':paper);
@@ -820,14 +849,17 @@ function certificate(){
  data.forEach((rows,i)=>{
   const x=X+(i%5)*W+W/2-1,y=Y+Math.floor(i/5)*H+H/2-1;
   const checked=chosen.has(i);
-  if(i===12){word(rows[0],x,y+43,28,yellow);word(rows[1],x,y+78,28,yellow);return}
-  const step=rows.length===4?35:41;
-  rows.forEach((t,j)=>word(t,x,y+(j-(rows.length-1)/2)*step-(checked?24:0),34,checked?'#65102d':ink,700,'center',177));
+  if(i===12){word(rows[0],x,y+46,26,yellow,'center',172);word(rows[1],x,y+79,26,yellow,'center',172);return}
+  // A checked cell reserves the lower 48 pixels for the 47 stamp.
+  const four=rows.length===4,step=four?37:42;
+  const glyphHeight=four?29:32;
+  rows.forEach((t,j)=>word(t,x,y+(j-(rows.length-1)/2)*step-(checked?24:0),glyphHeight,checked?'#65102d':ink,'center',173));
   if(checked)badge(x+57,y+74,.82,red)
  });
- rect(45,1558,990,3,ink);word('点亮  '+(chosen.size-1)+' / 24  项',50,1623,50,ink,900,'left');
- word('BINGO   '+wins.length+' / 12',1030,1623,52,ink,950,'right',508,'italic');
+ rect(45,1558,990,3,ink);word('点亮  '+(chosen.size-1)+' / 24  项',50,1621,45,ink,'left',460);
+ word('BINGO   '+wins.length+' / 12',1030,1621,39,ink,'right',488,true);
  rect(0,1677,1080,33,ink);for(let x=18;x<1080;x+=36)circ(x,1693,6,paper);
+ tile.width=tile.height=0;
  return can.toDataURL('image/png')
 }
 const pop=$('Dialog'),img=pop.querySelector('img');
