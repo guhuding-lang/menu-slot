@@ -187,7 +187,6 @@ main>section>h2{margin-bottom:20px;text-wrap:balance}
 .guess button[aria-pressed=true]{background:var(--gold);box-shadow:none;transform:translate(2px,3px)}
 #punResult:not(:empty){margin:10px 0 15px;padding:14px 5%;background:var(--paper);border:2px solid;border-radius:9px;font-weight:700}
 #punResult.hit{background:var(--mint)}
-.royalend{border-top:2px dashed;margin-top:29px;padding-top:16px}
 
 #genres{grid-template-columns:1.15fr 1.13fr repeat(3,1fr);gap:4px}
 #genres button{font-size:clamp(12px,3.4vw,17px);padding:10px 0;white-space:nowrap;letter-spacing:-.03em}
@@ -476,6 +475,10 @@ body:has(dialog[open]){overflow:hidden}
 #top #funnies .feed li{grid-template-columns:5.15em minmax(0,1fr)}
 #funnies .feed li a{white-space:nowrap;line-height:1.7}
 #top #quiz .q{padding:0}
+#top #quiz .q summary{display:grid;grid-template-columns:1.45em minmax(0,1fr) 28px;align-items:center;gap:9px}
+#top #quiz .q summary:after{width:24px}
+#top #quiz .qNo47{font:italic 950 1em/1 Arial,sans-serif;letter-spacing:-.045em;text-align:center;background:linear-gradient(transparent 60%,var(--gold) 60%)}
+#top #quiz .q[open] .qNo47{background:linear-gradient(transparent 60%,var(--mint) 60%)}
 #top #quiz .q[open]{padding-bottom:12px}
 #voices .guest,#voices .person>span:first-of-type{text-decoration:underline 1px #19494e60;text-underline-offset:4px}
 #voices .guest:active,#voices .person:active span{color:#751435}
@@ -490,8 +493,6 @@ body:has(dialog[open]){overflow:hidden}
 #top #moments .stage .spot{width:23%}
 #top #moments .cut>summary small{line-height:1.35}
 #top #skills .ability{min-height:0}
-#top #wang .royalend a{display:flex;align-items:center;gap:9px;font-weight:650;text-decoration:none}
-#top #wang .royalend a:after{content:'↓';border:2px solid;border-radius:50%;background:var(--gold);font:900 20px/1 Arial;flex:0 0 30px;height:30px;display:grid;place-items:center}
 @media(min-width:720px){
  #top #ranking .rowrank{padding-block:17px}
  #top #ranking .rowrank:first-child{padding-block:21px}
@@ -1227,8 +1228,7 @@ if(!/^#(?:clip1[4-6]|wang|banter|suit-show|suit-stage|suit-ed|suit-text|skipCase
 <div class="pun"><h3>猛哥喊了一声「母后」……</h3><p>第 237 期的评论区里，听友给大王算出了一笔“出场费”。猜猜是多少？</p>
 <div class="guess" role="group" aria-label="猜听友的谐音梗"><button>888 元</button><button>1,688 元</button><button>3,000 元</button><button>无价</button></div>
 <div id="punResult" aria-live="polite"></div><small>听友玩梗，和实际酬劳无关。<a href="https://www.xiaoyuzhoufm.com/episode/69c655aab977fb2c475e4527" target="_blank" rel="noopener">第 237 期 · 04:48 ↗</a></small></div>
-<div class="royalend"><a href="#clip14" id="toStory"><p>大王一张口，猛哥愣住了。她怎么连他大学同学的名字都知道？</p></a>
-</div></section><section id="banter" class="gold"><div class="eyebrow"><i>08</i><span>评论区精选</span></div><h2>这道填空题，<br>听友怎么接？</h2>
+</section><section id="banter" class="gold"><div class="eyebrow"><i>08</i><span>评论区精选</span></div><h2>这道填空题，<br>听友怎么接？</h2>
 <p>第 270 期的标题里，留了两个空。</p>
 <div class="quote"><u></u> 遇到 <u></u>，<br>有理说不清。</div><details class="q end"><summary>点开看听友的答案</summary><p>「大翟遇到冰，有理说不清」</p><a href="https://www.xiaoyuzhoufm.com/episode/6aed75175b7c4709bfe1f990" target="_blank" rel="noopener">去第 270 期看评论 ↗</a></details>
 <p class="below">第 227 期请来了易中天老师。听友把这次见面写成了一个谐音梗。</p>
@@ -1439,10 +1439,17 @@ pop.onclick=e=>{if(e.target===pop){const r=pop.getBoundingClientRect();if(e.clie
 <path d="M9 66Q9 60 15 60H105Q111 60 111 66V79Q111 89 100 89H19Q9 89 9 79Z" fill="#151427"/>
 <rect x="9" y="60" width="102" height="21" rx="7" fill="#ffda26"/>
 <path d="M26 70h11M90 70h1M78 70h1"/></g>
-<path d="M11 23L21 31M36 5L40 14M75 6L73 14M102 15L95 24"/><g transform="translate(104 43) scale(0.85)" fill="#73efe5"><path d="M0-12Q1-1 11 0Q1 1 0 12Q-1 1-11 0Q-1-1 0-12Z" stroke-width="3.3"/></g></svg></div><p>点题目揭晓答案。</p>
-<details class="q"><summary>天一和大雄组过漫才，组合名是哪样小吃？</summary><p>驴肉火烧。他俩今年有 16 期同场，够配 16 顿早饭了。</p><a href="https://www.xiaoyuzhoufm.com/episode/6b08f15f7ca7884a50f2f15e" target="_blank" rel="noopener">第 273 期 · 组团、组队 ↗</a></details>
-<details class="q"><summary>谁来和大家聊了 135 分钟的「折腾」？</summary><p>罗永浩。一起聊的还有宋方金、孙书恒、刘仁铖和史炎。</p><a href="https://www.xiaoyuzhoufm.com/episode/698ed5e2de29766da97671d5" target="_blank" rel="noopener">第 231 期 · 生命不息，折腾不止 ↗</a></details>
-<details class="q"><summary>第 270 期聊「评理」，还特意给哪道杭州菜评了理？</summary><p>西湖醋鱼。想听听大家怎么说，拖到 50 分 30 秒。</p><a href="https://www.xiaoyuzhoufm.com/episode/6aed75175b7c4709bfe1f990" target="_blank" rel="noopener">回听第 270 期 ↗</a></details></section>
+<path d="M11 23L21 31M36 5L40 14M75 6L73 14M102 15L95 24"/><g transform="translate(104 43) scale(0.85)" fill="#73efe5"><path d="M0-12Q1-1 11 0Q1 1 0 12Q-1 1-11 0Q-1-1 0-12Z" stroke-width="3.3"/></g></svg></div><p>共 10 道题，点题目揭晓答案。</p>
+<details class="q"><summary><span class="qNo47" aria-hidden="true">01</span><span>天一和大雄组过漫才，组合名是哪样小吃？</span></summary><p>驴肉火烧。他俩今年有 16 期同场，够配 16 顿早饭了。</p><a href="https://www.xiaoyuzhoufm.com/episode/6b08f15f7ca7884a50f2f15e" target="_blank" rel="noopener">第 273 期 · 组团、组队 ↗</a></details>
+<details class="q"><summary><span class="qNo47" aria-hidden="true">02</span><span>聊「受骗上当」那期，录制当天正好是什么节？</span></summary><p>愚人节。连录制日期都这么应景！</p><a href="https://www.xiaoyuzhoufm.com/episode/69f4438c51f467c08aad7d3c" target="_blank" rel="noopener">第 242 期 · 受骗上当 ↗</a></details>
+<details class="q"><summary><span class="qNo47" aria-hidden="true">03</span><span>第 270 期聊「评理」，还特意给哪道杭州菜评了理？</span></summary><p>西湖醋鱼。想听听大家怎么说，拖到 50 分 30 秒。</p><a href="https://www.xiaoyuzhoufm.com/episode/6aed75175b7c4709bfe1f990" target="_blank" rel="noopener">回听第 270 期 ↗</a></details>
+<details class="q"><summary><span class="qNo47" aria-hidden="true">04</span><span>大雄不擅长收拾东西，却最擅长收拾什么？</span></summary><p>烂摊子。大雄稳不稳？稳！</p><a href="https://www.xiaoyuzhoufm.com/episode/6960d183e235ea65bcf5a27d" target="_blank" rel="noopener">第 226 期 · 收拾 ↗</a></details>
+<details class="q"><summary><span class="qNo47" aria-hidden="true">05</span><span>聊「习惯」那期，冰冰刚考到了什么证？</span></summary><p>驾驶证。恭喜冰冰，可以开车上路啦！</p><a href="https://www.xiaoyuzhoufm.com/episode/69cf8ae0e2c8be31554c6f6c" target="_blank" rel="noopener">第 238 期 · 习惯 · 02:53 ↗</a></details>
+<details class="q"><summary><span class="qNo47" aria-hidden="true">06</span><span>史老师和天一约好一起去做什么美容项目？</span></summary><p>做美甲。两位老师准备选什么颜色？</p><a href="https://www.xiaoyuzhoufm.com/episode/6a05e787e1eb34a9396ad512" target="_blank" rel="noopener">第 244 期 · 体验 ↗</a></details>
+<details class="q"><summary><span class="qNo47" aria-hidden="true">07</span><span>贤鱼在录制现场扮演过哪种放音乐的机器？</span></summary><p>唱片机。贤鱼的业务范围还在不断扩大。</p><a href="https://www.xiaoyuzhoufm.com/episode/6a229d1db30e1571aea1352c" target="_blank" rel="noopener">第 247 期 · 喘口气 ↗</a></details>
+<details class="q"><summary><span class="qNo47" aria-hidden="true">08</span><span>猛哥认真研究过两门技术，一门是猜拳，另一门是什么？</span></summary><p>拍照。下次听友合影，得请猛哥指导一下。</p><a href="https://www.xiaoyuzhoufm.com/episode/6a6c5ec156a3f3491ba80720" target="_blank" rel="noopener">第 255 期 · 研究 · 20:50 ↗</a></details>
+<details class="q"><summary><span class="qNo47" aria-hidden="true">09</span><span>录制现场，猛哥徒手抓住了什么？</span></summary><p>苍蝇。天才捕手，名不虚传！</p><a href="https://www.xiaoyuzhoufm.com/episode/6af5f2903caef3b52f54e859" target="_blank" rel="noopener">第 271 期 · 尝试 ↗</a></details>
+<details class="q"><summary><span class="qNo47" aria-hidden="true">10</span><span>阿铖包里一直带着的那封情书，是写给谁的？</span></summary><p>大翟。阿铖还在现场概括了一遍信里的内容。</p><a href="https://www.xiaoyuzhoufm.com/episode/6affdccaa4a79edf137c2108" target="_blank" rel="noopener">第 272 期 · 乱 · 20:38 ↗</a></details></section>
 <section id="crew"><div class="eyebrow"><i>12</i><span>幕后名单</span></div><div class="stage"><h2>这 55 期，谁剪的？</h2><svg class="spot" aria-hidden="true" viewBox="0 0 120 100" fill="none" stroke="#151427" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(-9 60 50)"><path fill="#fffdf4" d="M45 32Q102 37 109 69Q93 71 38 44ZM43 56Q98 13 109 23Q104 43 44 70Z"/>
 <g fill="#73efe5"><circle cx="28" cy="30" r="18"/><circle cx="28" cy="72" r="18"/></g>
 <g fill="#ffa6c7"><circle cx="28" cy="30" r="8"/><circle cx="28" cy="72" r="8"/></g>
@@ -1688,14 +1695,6 @@ for(const btn of genres)btn.addEventListener('click',()=>{
   if(!opened)archive.scrollIntoView({behavior:'instant',block:'start'});
  };
  byId('foldList').onclick=()=>more.click();
- byId('toStory').onclick=e=>{
-  e.preventDefault();
-  const clip=byId('clip14');
-  if(clip.hidden)byId('genres').querySelector('[data-genre="全部"]').click();
-  clip.open=true;
-  clip.scrollIntoView({block:'start',behavior:'instant'});
-  clip.querySelector('summary').focus({preventScroll:true});
- };
  results()
 })();
 
