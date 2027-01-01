@@ -1533,3 +1533,8 @@ html, body { background: var(--bg); }
   .primary-paw { width: 102px; }
   .primary-paw-shape { font-size: 98px; }
 }
+
+/* Account recovery: readable and selectable in WeChat webview */
+.join-page{height:auto;min-height:100dvh;padding-bottom:28px;overflow-y:auto}.join-form h2{font-size:19px;margin:0 0 4px;font-weight:800}.recovery-form{margin-bottom:14px}.recovery-form p,.recovery-form small{font-size:13px;line-height:1.55;color:#756d60}.recovery-form input{letter-spacing:.03em}.recovery-form .secondary-button{width:100%;min-height:44px}.recovery-dialog{display:grid;gap:12px;max-height:90vh;overflow:auto}.recovery-dialog .secondary-button,.recovery-dialog .primary-button{width:100%}.recovery-secret{background:#f5eee0;border:1px solid #dfd3bd;border-radius:12px;padding:14px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}.recovery-secret strong{display:block;font-family:monospace;font-size:17px;line-height:1.6;letter-spacing:.03em}.recovery-secret small{display:block;font-size:12px;margin-top:8px}.recovery-dialog small{color:#756d60;font-size:12px;line-height:1.5}
+
+.join-page .join-form{margin-top:22px;padding:16px;border:1px solid #ded8ca;border-radius:18px;background:#fff}.join-page .join-mark{margin-bottom:12px}.join-page .join-form h2{margin:0}.identity-page .identity-card{margin:18px 0}.recovery-secret strong{word-break:break-all}

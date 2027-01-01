@@ -1,10 +1,10 @@
-const CACHE = 'gaba47-v67'
+const CACHE = 'gaba47-v68'
 const APP_SHELL = [
   './index.html',
   './manifest.webmanifest',
-  './app.css?v=31',
+  './app.css?v=32',
   './photo-fix.js?v=1',
-  './app.js?v=58',
+  './app.js?v=59',
   './sports-cat-ui.js?v=3',
   './assets/sports-cats/01-hiking-cat.webp',
   './assets/sports-cats/02-bench-press-cat.webp',

@@ -43,6 +43,7 @@ const state = {
   user: initialUser,
   service: null, route: "home", checkins: [], profiles: [], catProfiles: [], booting: !PREVIEW_MODE && !initialUser, loading: false,
   connection: PREVIEW_MODE ? "preview" : "idle", identityIssue: null, toast: "", toastTimer: null,
+  recoveryError: "", recoverySettings: { open: false, code: "", busy: false, error: "" },
   checkinForm: emptyCheckinForm(),
   profileEditor: { open: false, name: "", avatar: null, avatarUrl: "", removeAvatar: false, status: "", saving: false },
   deleteConfirm: false,
@@ -57,7 +58,8 @@ const state = {
 };
 
 function readJSON(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
-function writeJSON(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
+function writeJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Restricted WebViews may block persistent storage. */ } }
+let memorySession = null;
 function isUUID(value) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || "")); }
 function escapeHTML(value = "") { return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;"); }
 function icon(name, extra = "") { return `<i class="ph ph-${name} ${extra}" aria-hidden="true"></i>`; }
@@ -139,7 +141,7 @@ async function parseResponse(response) {
 }
 
 async function getSession({ forceRefresh = false, allowNewSession = true } = {}) {
-  let session = readJSON(SESSION_KEY);
+  let session = readJSON(SESSION_KEY) || memorySession;
   if (!forceRefresh && session?.access_token && (!session.expires_at || session.expires_at > Date.now() / 1000 + 60)) return session;
   if (session?.refresh_token) {
     try {
@@ -154,14 +156,16 @@ async function getSession({ forceRefresh = false, allowNewSession = true } = {})
         throw identityError;
       }
       session = nextSession;
+      memorySession = session;
       writeJSON(SESSION_KEY, session);
       return session;
     } catch (error) {
-      if (!allowNewSession) {
+      // Preserve the old stored identity when the network or server is temporarily unavailable.
+      if (!allowNewSession || ![400,401,403].includes(error.status) || error.code === "IDENTITY_CHANGED") {
         error.code ||= "SESSION_REFRESH_FAILED";
         throw error;
       }
-      console.warn("会话刷新失败，将创建新的本机匿名会话", error);
+      console.warn("旧会话已失效，需要恢复身份");
     }
   }
   if (!allowNewSession) {
@@ -174,14 +178,15 @@ async function getSession({ forceRefresh = false, allowNewSession = true } = {})
   }));
   session = created.session || created;
   if (!session?.access_token) throw new Error("匿名登录失败，请稍后重试");
+  memorySession = session;
   writeJSON(SESSION_KEY, session);
   return session;
 }
 
 async function createService() {
   let session = await getSession();
-  const userId = session.user?.id;
-  if (!userId) throw new Error("没有取得用户身份");
+  const authUserId = session.user?.id;
+  if (!authUserId) throw new Error("没有取得用户身份");
   const request = (path, { method = "GET", headers = {}, body } = {}) => fetch(`${SUPABASE_URL}${path}`, {
     method, headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.access_token}`, ...headers }, body,
   });
@@ -192,7 +197,7 @@ async function createService() {
       const expired = error.status === 401 || /jwt.*expired|invalid jwt|token.*expired/i.test(`${error.code || ""} ${error.message || ""}`);
       if (!expired) throw error;
       const refreshed = await getSession({ forceRefresh: true, allowNewSession: false });
-      if (refreshed.user?.id !== userId) {
+      if (refreshed.user?.id !== authUserId) {
         const identityError = new Error("登录身份已发生变化");
         identityError.code = "IDENTITY_CHANGED";
         throw identityError;
@@ -201,6 +206,9 @@ async function createService() {
       return parseResponse(await request(path, options));
     }
   };
+  const rpc = (name, args = {}) => api(`/rest/v1/rpc/${name}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(args) });
+  const userId = await rpc("gaba47_current_profile_id");
+  if (!isUUID(userId)) throw new Error("未能确认云端身份");
   const encodePath = (value) => value.split("/").map(encodeURIComponent).join("/");
   const signedCache = new Map();
   let supportsAvatar = true;
@@ -263,6 +271,9 @@ async function createService() {
 
   return {
     userId,
+    async recoverIdentity(code) { return rpc("gaba47_recover_identity", { recovery_code: code }); },
+    async issueRecoveryCode() { return rpc("gaba47_issue_recovery_code"); },
+    async hasDisplayName(name) { return (await fetchProfiles()).some((profile) => displayNameKey(profile.display_name) === displayNameKey(name)); },
     get supportsAvatar() { return supportsAvatar; },
     get supportsCats() { return supportsCats; },
     async getOwnProfile() {
@@ -2192,7 +2203,7 @@ function integratedProfilePage() {
   const mode = state.profileCalendarMode;
   const stats = profilePeriodStats(me, mode);
   const tabs = [["week", "周"], ["month", "月"], ["year", "年"]].map(([key, label]) => `<button class="calendar-mode-tab ${mode === key ? "is-active" : ""}" data-calendar-mode="${key}" aria-pressed="${mode === key}">${label}</button>`).join("");
-  return `<main class="page page-profile"><section class="profile-cute-hero"><div class="profile-cute-copy"><small>${descriptor.label}</small><h1>${escapeHTML(state.user.name)}</h1><p>慢慢练，也是在认真生活。</p><div class="profile-cute-actions"><button data-action="open-profile-editor">${icon("pencil-simple")} 修改昵称</button><button data-action="open-cat-editor">${icon("arrows-clockwise")} 更换猫咪</button></div></div><div class="profile-cute-cat">${catCharacter(profile, { label: `${state.user.name}的运动猫` })}</div></section>${catEditorPanel(me, profile)}<section class="profile-metrics"><div><span>连续</span><strong>${me.streak}<small>天</small></strong></div><div><span>累计</span><strong>${me.totalCount || 0}<small>次</small></strong></div><div><span>累计</span><strong>${formatReportHours(me.totalMinutes)}<small>小时</small></strong></div></section>${connectionNotice()}<section class="calendar-journal"><div class="calendar-journal-head"><div><small>TRAINING JOURNAL</small><h2>${stats.label}打卡日历</h2><p>${stats.count} 次 · ${formatReportHours(stats.minutes)} 小时</p></div><div class="calendar-mode-tabs" aria-label="切换日历范围">${tabs}</div></div>${profileCalendarContent(me, mode)}<button class="poster-button" data-action="open-profile-poster">${icon("image-square")}<span>生成朋友圈海报</span>${icon("arrow-right")}</button></section><section class="settings-list"><button class="action-row" data-action="retry">${icon("cloud-check")}<span>数据连接</span><small>${state.connection === "ready" || state.connection === "preview" ? "云端正常" : "点击重试"}</small></button><button class="action-row" data-route="checkin">${icon("calendar-plus")}<span>补一条训练记录</span>${icon("caret-right")}</button></section></main>${state.profileEditor.open ? nicknameEditorModal() : ""}${state.profilePosterOpen ? profilePosterModal(me) : ""}`;
+  return `<main class="page page-profile"><section class="profile-cute-hero"><div class="profile-cute-copy"><small>${descriptor.label}</small><h1>${escapeHTML(state.user.name)}</h1><p>慢慢练，也是在认真生活。</p><div class="profile-cute-actions"><button data-action="open-profile-editor">${icon("pencil-simple")} 修改昵称</button><button data-action="open-cat-editor">${icon("arrows-clockwise")} 更换猫咪</button></div></div><div class="profile-cute-cat">${catCharacter(profile, { label: `${state.user.name}的运动猫` })}</div></section>${catEditorPanel(me, profile)}<section class="profile-metrics"><div><span>连续</span><strong>${me.streak}<small>天</small></strong></div><div><span>累计</span><strong>${me.totalCount || 0}<small>次</small></strong></div><div><span>累计</span><strong>${formatReportHours(me.totalMinutes)}<small>小时</small></strong></div></section>${connectionNotice()}<section class="calendar-journal"><div class="calendar-journal-head"><div><small>TRAINING JOURNAL</small><h2>${stats.label}打卡日历</h2><p>${stats.count} 次 · ${formatReportHours(stats.minutes)} 小时</p></div><div class="calendar-mode-tabs" aria-label="切换日历范围">${tabs}</div></div>${profileCalendarContent(me, mode)}<button class="poster-button" data-action="open-profile-poster">${icon("image-square")}<span>生成朋友圈海报</span>${icon("arrow-right")}</button></section><section class="settings-list"><button class="action-row" data-action="open-recovery-settings">${icon("key")}<span>身份恢复码</span><small>换设备找回</small></button><button class="action-row" data-action="retry">${icon("cloud-check")}<span>数据连接</span><small>${state.connection === "ready" || state.connection === "preview" ? "云端正常" : "点击重试"}</small></button><button class="action-row" data-route="checkin">${icon("calendar-plus")}<span>补一条训练记录</span>${icon("caret-right")}</button></section></main>${state.profileEditor.open ? nicknameEditorModal() : ""}${state.profilePosterOpen ? profilePosterModal(me) : ""}`;
 }
 
 function deleteDialog() {
@@ -2208,12 +2219,21 @@ function checkinPage() {
   return `<main class="page page-checkin"><header class="edit-header"><button class="icon-button" data-action="close-checkin" aria-label="返回">${icon("arrow-left")}</button><h1>${form.editing ? "编辑打卡" : "今天练什么"}</h1>${form.editing ? `<button class="delete-link" data-action="ask-delete">删除</button>` : `<span></span>`}</header>${connectionNotice()}<section class="checkin-mini-hero"><div><small>${form.date === localDateKey() ? "TODAY" : "补记训练"}</small><strong>${form.parts.length ? form.parts.join(" + ") : "先选一项运动"}</strong><p>${form.duration} 分钟 · 做完就很棒</p></div><div>${catCharacter(catProfileFor(state.user.id), { action, label: "今日训练运动猫" })}</div></section><section class="editor-card"><div class="form-section date-section"><div class="form-section-title"><h2>1. 训练日期</h2><span>支持近一周补打卡</span></div><div class="date-picker">${recentDates.map((item) => `<button class="date-button ${form.date === item.key ? "is-selected" : ""}" data-date="${item.key}" aria-pressed="${form.date === item.key}"><strong>${item.day}</strong><span>${item.label}</span></button>`).join("")}</div></div><section class="form-section"><div class="form-section-title"><h2>2. 训练内容 <small>可多选</small></h2><span>力量、有氧可以一起选</span></div><div class="type-grid training-grid">${trainingSelector}</div></section><section class="form-section"><h2>3. 训练时长</h2><div class="duration-stepper"><button data-duration="-5" aria-label="减少5分钟">${icon("minus")}</button><strong>${form.duration}<span>分钟</span></strong><button data-duration="5" aria-label="增加5分钟">${icon("plus")}</button></div></section><section class="form-section"><h2>4. 训练照片 <small>选填</small></h2><label class="photo-upload">${form.photoUrl && !form.removePhoto ? `<img class="photo-preview" src="${escapeHTML(form.photoUrl)}" alt="训练照片预览" />` : `${icon("camera")}<strong>添加训练照</strong><span>自动压缩后上传</span>`}<input id="photo-input" type="file" accept="image/*" /></label>${form.photoUrl && !form.removePhoto ? `<button class="text-button danger" data-action="remove-checkin-photo">移除照片</button>` : ""}${form.uploadStatus ? `<p class="form-status">${escapeHTML(form.uploadStatus)}</p>` : ""}</section><section class="form-section"><h2>5. 训练感受 <small>选填</small></h2><textarea id="note-input" maxlength="300" placeholder="写一句真实感受，不写也可以">${escapeHTML(form.note)}</textarea></section><button class="primary-button" data-action="submit-checkin" ${form.submitting || (state.connection !== "ready" && state.connection !== "preview") ? "disabled" : ""}>${form.submitting ? "正在保存…" : form.editing ? "保存修改" : "完成打卡"}</button><p class="privacy-note">${icon("lock-simple")} 仅47群成员可见</p></section></main>${state.deleteConfirm ? deleteDialog() : ""}`;
 }
 
+function recoveryForm() {
+  return `<form class="join-form recovery-form" id="recovery-form"><h2>找回旧账号</h2><p>有专属恢复码？输入一次即可恢复原有打卡、照片和运动猫。不需要邀请码。</p><label><span>专属恢复码</span><input name="recovery" type="password" placeholder="输入你的恢复码" maxlength="64" autocomplete="off" autocapitalize="characters" spellcheck="false" required /></label>${state.recoveryError ? `<p class="form-error">${escapeHTML(state.recoveryError)}</p>` : ""}<button class="secondary-button" type="submit">找回我的账号 ${icon("key")}</button><small>没有恢复码？请联系管理员，勿重复注册相同昵称。</small></form>`;
+}
+function recoverySettingsModal() {
+  const r = state.recoverySettings;
+  if (!r.open) return "";
+  const code = r.code ? r.code.match(/.{1,4}/g).join("-") : "";
+  return `<div class="modal-backdrop"><section class="confirm-dialog recovery-dialog" role="dialog" aria-modal="true" aria-labelledby="recovery-title">${icon("key")}<h2 id="recovery-title">身份恢复码</h2><p>换手机、微信清理缓存后，用它恢复自己的账号。请妥善保管，不要发到群里。</p>${code ? `<div class="recovery-secret" role="status"><strong>${escapeHTML(code)}</strong><small>仅本次展示，关闭前请保存。</small></div><button class="secondary-button" data-action="copy-recovery-code">复制恢复码</button>` : ""}${r.error ? `<p class="form-error">${escapeHTML(r.error)}</p>` : ""}<button class="primary-button" data-action="issue-recovery-code" ${r.busy ? "disabled" : ""}>${r.busy ? "生成中…" : "生成 / 更新恢复码"}</button><small>生成新恢复码后旧码失效，已登录设备不受影响。</small><button class="secondary-button" data-action="close-recovery-settings">关闭</button></section></div>`;
+}
 function joinPage(error = "") {
-  return `<main class="join-page"><h1 class="join-mark">嘎巴47</h1><form class="join-form" id="join-form"><label><span>群邀请码</span><input name="code" placeholder="请输入群邀请码" value="" autocomplete="off" autocapitalize="characters" /></label><label><span>你的昵称</span><input name="name" placeholder="群友认得出的名字" maxlength="20" autocomplete="nickname" /></label>${error ? `<p class="form-error">${escapeHTML(error)}</p>` : ""}<button class="primary-button" type="submit">进入嘎巴47 ${icon("arrow-right")}</button><p class="privacy-note">${icon("lock-simple")} 47群专属</p></form></main>`;
+  return `<main class="join-page"><h1 class="join-mark">嘎巴47</h1>${recoveryForm()}<form class="join-form" id="join-form"><h2>新成员加入</h2><label><span>群邀请码</span><input name="code" placeholder="请输入群邀请码" value="" autocomplete="off" autocapitalize="characters" /></label><label><span>你的昵称</span><input name="name" placeholder="群友认得出的名字" maxlength="20" autocomplete="nickname" /></label>${error ? `<p class="form-error">${escapeHTML(error)}</p>` : ""}<button class="primary-button" type="submit">进入嘎巴47 ${icon("arrow-right")}</button><p class="privacy-note">${icon("lock-simple")} 47群专属</p></form></main>`;
 }
 
 function identityIssuePage() {
-  return `<main class="join-page identity-page"><h1 class="join-mark">嘎巴47</h1><section class="identity-card">${icon("shield-warning")}<h1>身份没有被覆盖</h1><p>检测到这台设备保存的旧身份与当前云端会话不同。为避免再创建一个用户，嘎巴已暂停自动建档。</p><small>请回到原来使用嘎巴47的同一浏览器打开；如果仍看到这里，再联系我处理已有两个身份的合并。</small><button class="primary-button" data-action="retry">重新检查</button></section></main>`;
+  return `<main class="join-page identity-page"><h1 class="join-mark">嘎巴47</h1><section class="identity-card">${icon("shield-warning")}<h1>身份没有被覆盖</h1><p>检测到这台设备保存的旧身份与当前云端会话不同。为避免再创建一个用户，嘎巴已暂停自动建档。</p><small>如果原来的浏览器已经丢失身份，请使用专属恢复码，不要重新注册。</small><button class="secondary-button" data-action="retry">重新检查</button></section>${recoveryForm()}</main>`;
 }
 function loadingPage() { return `<div class="app-shell"><div class="loading-page"><div><span class="loading-mark"></span><strong>等待嘎巴</strong></div></div></div>`; }
 
@@ -2224,7 +2244,7 @@ function render() {
   const pages = { home: homePage, ranking: rankingPage, plaza: plazaPage, tools: integratedToolsPage, profile: integratedProfilePage, checkin: checkinPage };
   const page = (pages[state.route] || homePage)();
   const openReport = state.reportModal ? reportById(state.reportModal) : null;
-  app.innerHTML = `<div class="app-shell">${page}${!["checkin", "tools"].includes(state.route) ? nav() : ""}${openReport ? reportModal(openReport) : ""}${state.memberModal ? memberDetailModal() : ""}${state.toast ? `<div class="toast" role="status">${escapeHTML(state.toast)}</div>` : ""}</div>`;
+  app.innerHTML = `<div class="app-shell">${page}${!["checkin", "tools"].includes(state.route) ? nav() : ""}${openReport ? reportModal(openReport) : ""}${state.memberModal ? memberDetailModal() : ""}${state.recoverySettings.open ? recoverySettingsModal() : ""}${state.toast ? `<div class="toast" role="status">${escapeHTML(state.toast)}</div>` : ""}</div>`;
   requestAnimationFrame(() => { paintReportCanvases(); paintProfilePoster(); });
 }
 function showToast(message) {
@@ -2275,7 +2295,7 @@ async function connect() {
         state.identityIssue = { localId: cachedUser.id, sessionId: service.userId };
         state.user = null;
       } else {
-        localStorage.removeItem(USER_KEY);
+        try { localStorage.removeItem(USER_KEY); } catch {}
         state.user = null;
       }
     } else state.user = null;
@@ -2376,6 +2396,31 @@ app.addEventListener("click", async (event) => {
   const actionButton = event.target.closest("[data-action]");
   if (!actionButton) return;
   const action = actionButton.dataset.action;
+  if (action === "open-recovery-settings") {
+    if (PREVIEW_MODE || state.connection !== "ready" || !state.service) { showToast("请先连接云端账号"); return; }
+    state.recoverySettings = { open: true, code: "", busy: false, error: "" }; render(); return;
+  }
+  if (action === "close-recovery-settings") {
+    if (state.recoverySettings.busy) return;
+    state.recoverySettings = { open: false, code: "", busy: false, error: "" }; render(); return;
+  }
+  if (action === "issue-recovery-code" && state.service && !state.recoverySettings.busy) {
+    if (!window.confirm("生成新恢复码后旧码将失效，确定继续？")) return;
+    state.recoverySettings = { open: true, code: "", busy: true, error: "" }; render();
+    try {
+      const code = await state.service.issueRecoveryCode();
+      if (!/^[0-9A-F]{32}$/.test(code || "")) throw new Error("未取得恢复码");
+      state.recoverySettings = { open: true, code, busy: false, error: "" };
+    } catch { state.recoverySettings = { open: true, code: "", busy: false, error: "生成失败，请检查网络后重试。" }; }
+    render(); return;
+  }
+  if (action === "copy-recovery-code") {
+    const code = state.recoverySettings.code;
+    if (!code) return;
+    try { await navigator.clipboard.writeText(code); showToast("恢复码已复制，请私下保存"); }
+    catch { showToast("复制不可用，请长按恢复码手动复制"); }
+    return;
+  }
   if (action === "close-member") { state.memberModal = null; render(); return; }
   if (action === "toggle-member-list") { state.showAllMembers = !state.showAllMembers; render(); return; }
   if (action === "open-cat-editor") {
@@ -2533,6 +2578,26 @@ app.addEventListener("click", async (event) => {
 });
 
 app.addEventListener("submit", async (event) => {
+  if (event.target.id === "recovery-form") {
+    event.preventDefault();
+    const form = event.target;
+    const code = String(new FormData(form).get("recovery") || "").replace(/[\s-]/g, "").toUpperCase();
+    if (!/^[0-9A-F]{32}$/.test(code)) { state.recoveryError = "恢复码格式不正确，请检查后重试。"; render(); return; }
+    const submit = form.querySelector("button[type=submit]");
+    if (submit.disabled) return;
+    submit.disabled = true; submit.textContent = "正在恢复…";
+    state.recoveryError = "";
+    try {
+      const service = await createService();
+      const profileId = await service.recoverIdentity(code);
+      if (!isUUID(profileId)) { state.recoveryError = "恢复码无效、已更新或尝试过多，请确认后再试。"; render(); return; }
+      state.identityIssue = null; state.user = null; state.booting = true;
+      await connect();
+      if (state.user?.id !== profileId) { state.recoveryError = "身份已关联，但数据暂未加载，请重新打开或重试。"; render(); }
+      else showToast("身份已恢复，欢迎回来！");
+    } catch { state.recoveryError = "网络连接失败，请稍后再试，不要重新注册。"; render(); }
+    return;
+  }
   if (event.target.id !== "join-form") return;
   event.preventDefault();
   const data = new FormData(event.target);
@@ -2544,7 +2609,10 @@ app.addEventListener("submit", async (event) => {
     if (!state.service) state.service = await createService();
     const existing = await state.service.getOwnProfile();
     if (existing) state.user = { id: existing.id, name: existing.display_name, avatarPath: existing.avatar_url || null, avatarUrl: existing.avatar_url_signed || null };
-    else { await state.service.ensureProfile(name); state.user = { id: state.service.userId, name, avatarPath: null, avatarUrl: null }; }
+    else {
+      if (await state.service.hasDisplayName(name)) { app.innerHTML = joinPage("这个昵称已经存在，请使用上方恢复码找回旧账号，或联系管理员。"); return; }
+      await state.service.ensureProfile(name); state.user = { id: state.service.userId, name, avatarPath: null, avatarUrl: null };
+    }
     writeJSON(USER_KEY, state.user);
     state.connection = "ready";
     await loadData();
